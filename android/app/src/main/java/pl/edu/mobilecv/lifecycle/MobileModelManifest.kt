@@ -116,18 +116,25 @@ object MobileModelManifest {
     /**
      * Waliduje podstawową zgodność wpisu manifestu.
      */
-    fun isEntryCompatible(entry: MobileModelManifestEntry, artifactFile: File): Boolean {
+    fun isEntryCompatible(entry: MobileModelManifestEntry, artifactFile: File): Boolean =
+        isEntryCompatible(entry, artifactFile) { Log.w(TAG, it) }
+
+    internal fun isEntryCompatible(
+        entry: MobileModelManifestEntry,
+        artifactFile: File,
+        warn: (String) -> Unit,
+    ): Boolean {
         if (entry.modelName != artifactFile.name) {
-            Log.w(TAG, "Manifest model_name mismatch: ${entry.modelName} != ${artifactFile.name}")
+            warn("Manifest model_name mismatch: ${entry.modelName} != ${artifactFile.name}")
             return false
         }
         if (entry.format.isBlank() || entry.inputShape.isEmpty() || entry.dtype.isBlank()) {
-            Log.w(TAG, "Manifest entry incomplete for ${entry.modelName}")
+            warn("Manifest entry incomplete for ${entry.modelName}")
             return false
         }
         val ext = artifactFile.extension.lowercase(Locale.US)
         if (ext != entry.format.lowercase(Locale.US)) {
-            Log.w(TAG, "Manifest format mismatch for ${entry.modelName}: .$ext != ${entry.format}")
+            warn("Manifest format mismatch for ${entry.modelName}: .$ext != ${entry.format}")
             return false
         }
         return true

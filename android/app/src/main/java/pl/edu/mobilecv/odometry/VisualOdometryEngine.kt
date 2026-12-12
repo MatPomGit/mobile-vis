@@ -87,17 +87,12 @@ class VisualOdometryEngine {
         private const val KEYFRAME_MIN_ROTATION_DEG = 7.0
         private const val KEYFRAME_MAX_SIZE = 15
         private const val MARKER_CORRECTION_ALPHA = 0.2
-        private const val LOW_FEATURE_RECOVERY_THRESHOLD = 2
-        private const val LOW_INLIER_RECOVERY_THRESHOLD = 3
-    }
 
-    /**
-     * Akcja odzyskiwania jakości śledzenia wykonywana lokalnie, bez pełnego resetu aplikacji.
-     */
-    enum class RecoveryAction {
-        NONE,
-        REDETECT_AND_DEGRADE,
-        LOCAL_TRACKER_RESTART,
+        internal fun newRecoveryPolicy() = TrackingRecoveryPolicy(
+            minPoints = MIN_INLIERS_COUNT,
+            minInlierRatio = 0.25,
+            resetInlierStreakAfterRestart = true,
+        )
     }
 
     enum class FeatureDetectorType {
@@ -122,8 +117,7 @@ class VisualOdometryEngine {
     var minParallax = DEFAULT_MIN_PARALLAX_PX
     var isMeshEnabled = false
     var featureDetectorType: FeatureDetectorType = FeatureDetectorType.ORB
-    private var lowFeatureStreak = 0
-    private var lowInlierStreak = 0
+    private val recoveryPolicy = newRecoveryPolicy()
     private var degradedModeActive = false
 
     var lastPointCloud: PointCloudState? = null
@@ -183,21 +177,13 @@ class VisualOdometryEngine {
     /**
      * Oblicza akcję fallbacku na podstawie jakości śledzenia.
      */
-    internal fun decideRecoveryAction(pointsCount: Int, inlierRatio: Double): RecoveryAction {
-        if (pointsCount < MIN_INLIERS_COUNT) lowFeatureStreak += 1 else lowFeatureStreak = 0
-        if (inlierRatio < 0.25) lowInlierStreak += 1 else lowInlierStreak = 0
-        return when {
-            lowFeatureStreak >= LOW_FEATURE_RECOVERY_THRESHOLD -> {
-                degradedModeActive = true
-                featureDetectorType = FeatureDetectorType.AKAZE
-                RecoveryAction.REDETECT_AND_DEGRADE
-            }
-            lowInlierStreak >= LOW_INLIER_RECOVERY_THRESHOLD -> {
-                lowInlierStreak = 0
-                RecoveryAction.LOCAL_TRACKER_RESTART
-            }
-            else -> RecoveryAction.NONE
+    private fun decideRecoveryAction(pointsCount: Int, inlierRatio: Double): TrackingRecoveryAction {
+        val action = recoveryPolicy.decide(pointsCount, inlierRatio)
+        if (action == TrackingRecoveryAction.REDETECT_AND_DEGRADE) {
+            degradedModeActive = true
+            featureDetectorType = FeatureDetectorType.AKAZE
         }
+        return action
     }
 
     private fun processFrameInternal(
@@ -289,7 +275,7 @@ class VisualOdometryEngine {
                     "coverage=%.3f (min=%.3f), ".format(quality.spatialCoverage, MIN_SPATIAL_COVERAGE) +
                     "parallax=%.3f (min=%.3f)".format(quality.meanParallax, minParallax)
             return when (decideRecoveryAction(quality.inliersCount, 0.0)) {
-                RecoveryAction.LOCAL_TRACKER_RESTART -> localTrackerRestart(gray, reason)
+                TrackingRecoveryAction.LOCAL_TRACKER_RESTART -> localTrackerRestart(gray, reason)
                 else -> trackingLost(gray, reason)
             }
         }
@@ -299,17 +285,17 @@ class VisualOdometryEngine {
         inlierCurr.release()
 
         when (decideRecoveryAction(state?.inliersCount ?: 0, state?.inlierRatio ?: 0.0)) {
-            RecoveryAction.REDETECT_AND_DEGRADE -> {
+            TrackingRecoveryAction.REDETECT_AND_DEGRADE -> {
                 gray.copyTo(prevGray)
                 return trackingLost(gray, "adaptive fallback: redetect and degraded detector")
             }
-            RecoveryAction.LOCAL_TRACKER_RESTART -> return localTrackerRestart(gray, "adaptive fallback: low inlier ratio")
-            RecoveryAction.NONE -> Unit
+            TrackingRecoveryAction.LOCAL_TRACKER_RESTART -> return localTrackerRestart(gray, "adaptive fallback: low inlier ratio")
+            TrackingRecoveryAction.NONE -> Unit
         }
         if (degradedModeActive && (state?.inlierRatio ?: 0.0) >= 0.4) {
             degradedModeActive = false
             featureDetectorType = FeatureDetectorType.ORB
-            lowFeatureStreak = 0
+            recoveryPolicy.resetPointStreak()
         }
         lastPointCloud = points
         gray.copyTo(prevGray)

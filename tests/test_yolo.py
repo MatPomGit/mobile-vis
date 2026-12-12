@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -66,7 +67,7 @@ class TestYoloDetection:
 
     def test_frozen_raises_on_mutation(self) -> None:
         det = YoloDetection(label="cat", class_id=15, confidence=0.7, bbox=(0, 0, 10, 10))
-        with pytest.raises(Exception):  # FrozenInstanceError (dataclass)
+        with pytest.raises(FrozenInstanceError):
             det.label = "dog"  # type: ignore[misc]
 
     def test_equality(self) -> None:
@@ -81,7 +82,7 @@ class TestYoloDetection:
 
 
 # ---------------------------------------------------------------------------
-# detect_yolo – validation
+# detect_yolo - validation
 # ---------------------------------------------------------------------------
 
 
@@ -117,7 +118,7 @@ class TestDetectYoloValidation:
 
 
 # ---------------------------------------------------------------------------
-# detect_yolo – model interaction
+# detect_yolo - model interaction
 # ---------------------------------------------------------------------------
 
 
@@ -277,12 +278,13 @@ class TestDrawYoloDetections:
 
 class TestYoloDetector:
     def test_raises_import_error_without_ultralytics(self) -> None:
-        with patch.dict("sys.modules", {"ultralytics": None}):
-            with pytest.raises(ImportError, match="ultralytics"):
-                YoloDetector()
+        with (
+            patch.dict("sys.modules", {"ultralytics": None}),
+            pytest.raises(ImportError, match="ultralytics"),
+        ):
+            YoloDetector()
 
     def test_initialize_raises_file_not_found_for_missing_model(self) -> None:
-        import sys
         from pathlib import Path
 
         mock_ultralytics = MagicMock()
@@ -291,6 +293,7 @@ class TestYoloDetector:
         with patch.dict("sys.modules", {"ultralytics": mock_ultralytics}):
             # Re-import to pick up the mocked module in deferred imports.
             import importlib
+
             import image_analysis.yolo as yolo_mod
             importlib.reload(yolo_mod)
 
@@ -329,17 +332,19 @@ class TestYoloDetector:
             assert detector._model is None
 
     def test_detect_delegates_to_detect_yolo(self, bgr_image: np.ndarray) -> None:
-        with patch("image_analysis.yolo._require_ultralytics"):
-            with patch("image_analysis.yolo.detect_yolo", return_value=[]) as mock_fn:
-                detector = YoloDetector.__new__(YoloDetector)
-                detector._model = MagicMock()
-                detector._model_path = __import__("pathlib").Path("yolov8n.pt")
-                detector.confidence_threshold = YOLO_CONFIDENCE_THRESHOLD
-                detector.iou_threshold = YOLO_NMS_IOU_THRESHOLD
+        with (
+            patch("image_analysis.yolo._require_ultralytics"),
+            patch("image_analysis.yolo.detect_yolo", return_value=[]) as mock_fn,
+        ):
+            detector = YoloDetector.__new__(YoloDetector)
+            detector._model = MagicMock()
+            detector._model_path = __import__("pathlib").Path("yolov8n.pt")
+            detector.confidence_threshold = YOLO_CONFIDENCE_THRESHOLD
+            detector.iou_threshold = YOLO_NMS_IOU_THRESHOLD
 
-                result = detector.detect(bgr_image)
-                mock_fn.assert_called_once()
-                assert result == []
+            result = detector.detect(bgr_image)
+            mock_fn.assert_called_once()
+            assert result == []
 
 
 # ---------------------------------------------------------------------------
@@ -349,22 +354,25 @@ class TestYoloDetector:
 
 class TestExportYoloToOnnx:
     def test_raises_import_error_without_ultralytics(self, tmp_path) -> None:
-        with patch.dict("sys.modules", {"ultralytics": None}):
-            with pytest.raises(ImportError, match="ultralytics"):
-                export_yolo_to_onnx(tmp_path / "model.pt")
+        with (
+            patch.dict("sys.modules", {"ultralytics": None}),
+            pytest.raises(ImportError, match="ultralytics"),
+        ):
+            export_yolo_to_onnx(tmp_path / "model.pt")
 
     def test_raises_file_not_found_for_missing_model(self, tmp_path) -> None:
-        with patch("image_analysis.yolo._require_ultralytics"):
-            with pytest.raises(FileNotFoundError):
-                export_yolo_to_onnx(tmp_path / "nonexistent.pt")
+        with patch("image_analysis.yolo._require_ultralytics"), pytest.raises(FileNotFoundError):
+            export_yolo_to_onnx(tmp_path / "nonexistent.pt")
 
     @pytest.mark.parametrize("bad_size", [0, -640, 100, 33])
     def test_raises_value_error_for_invalid_img_size(self, tmp_path, bad_size: int) -> None:
         model_file = tmp_path / "model.pt"
         model_file.write_bytes(b"fake")
-        with patch("image_analysis.yolo._require_ultralytics"):
-            with pytest.raises(ValueError, match="img_size"):
-                export_yolo_to_onnx(model_file, img_size=bad_size)
+        with (
+            patch("image_analysis.yolo._require_ultralytics"),
+            pytest.raises(ValueError, match="img_size"),
+        ):
+            export_yolo_to_onnx(model_file, img_size=bad_size)
 
     def test_export_calls_ultralytics_and_renames(self, tmp_path) -> None:
         model_file = tmp_path / "model.pt"
@@ -379,6 +387,7 @@ class TestExportYoloToOnnx:
         mock_ultralytics.YOLO.return_value = mock_model
 
         import importlib
+
         import image_analysis.yolo as yolo_mod
 
         with patch.dict("sys.modules", {"ultralytics": mock_ultralytics}):
@@ -399,22 +408,25 @@ class TestExportYoloToOnnx:
 
 class TestExportYoloToTorchscript:
     def test_raises_import_error_without_ultralytics(self, tmp_path) -> None:
-        with patch.dict("sys.modules", {"ultralytics": None}):
-            with pytest.raises(ImportError, match="ultralytics"):
-                export_yolo_to_torchscript(tmp_path / "model.pt")
+        with (
+            patch.dict("sys.modules", {"ultralytics": None}),
+            pytest.raises(ImportError, match="ultralytics"),
+        ):
+            export_yolo_to_torchscript(tmp_path / "model.pt")
 
     def test_raises_file_not_found_for_missing_model(self, tmp_path) -> None:
-        with patch("image_analysis.yolo._require_ultralytics"):
-            with pytest.raises(FileNotFoundError):
-                export_yolo_to_torchscript(tmp_path / "nonexistent.pt")
+        with patch("image_analysis.yolo._require_ultralytics"), pytest.raises(FileNotFoundError):
+            export_yolo_to_torchscript(tmp_path / "nonexistent.pt")
 
     @pytest.mark.parametrize("bad_size", [0, -640, 100, 33])
     def test_raises_value_error_for_invalid_img_size(self, tmp_path, bad_size: int) -> None:
         model_file = tmp_path / "model.pt"
         model_file.write_bytes(b"fake")
-        with patch("image_analysis.yolo._require_ultralytics"):
-            with pytest.raises(ValueError, match="img_size"):
-                export_yolo_to_torchscript(model_file, img_size=bad_size)
+        with (
+            patch("image_analysis.yolo._require_ultralytics"),
+            pytest.raises(ValueError, match="img_size"),
+        ):
+            export_yolo_to_torchscript(model_file, img_size=bad_size)
 
     def test_export_calls_ultralytics_torchscript_and_renames(self, tmp_path) -> None:
         model_file = tmp_path / "model.pt"
@@ -429,6 +441,7 @@ class TestExportYoloToTorchscript:
         mock_ultralytics.YOLO.return_value = mock_model
 
         import importlib
+
         import image_analysis.yolo as yolo_mod
 
         with patch.dict("sys.modules", {"ultralytics": mock_ultralytics}):
@@ -456,6 +469,7 @@ class TestExportYoloToTorchscript:
         mock_ultralytics.YOLO.return_value = mock_model
 
         import importlib
+
         import image_analysis.yolo as yolo_mod
 
         with patch.dict("sys.modules", {"ultralytics": mock_ultralytics}):
@@ -478,6 +492,7 @@ class TestExportYoloToTorchscript:
         mock_ultralytics.YOLO.return_value = mock_model
 
         import importlib
+
         import image_analysis.yolo as yolo_mod
 
         with patch.dict("sys.modules", {"ultralytics": mock_ultralytics}):
@@ -629,19 +644,22 @@ class TestYoloDetectorCacheResolution:
         try:
             with patch.dict("sys.modules", {"ultralytics": mock_ultralytics}):
                 importlib.reload(yolo_mod)
-                with patch.object(yolo_mod, "YOLO_MODELS_DIR", tmp_path):
-                    with patch.object(yolo_mod, "load_with_retry") as mock_retry:
-                        mock_retry.return_value = MagicMock()
-                        detector = yolo_mod.YoloDetector.__new__(yolo_mod.YoloDetector)
-                        detector._model_path = yolo_mod.Path("yolov8n.pt")
-                        detector._model = None
-                        detector.confidence_threshold = YOLO_CONFIDENCE_THRESHOLD
-                        detector.iou_threshold = YOLO_NMS_IOU_THRESHOLD
-                        detector.initialize()
+                with (
+                    patch.object(yolo_mod, "YOLO_MODELS_DIR", tmp_path),
+                    patch.object(yolo_mod, "load_with_retry") as mock_retry,
+                ):
+                    mock_retry.return_value = MagicMock()
+                    detector = yolo_mod.YoloDetector.__new__(yolo_mod.YoloDetector)
+                    detector._model_path = yolo_mod.Path("yolov8n.pt")
+                    detector._model = None
+                    detector.confidence_threshold = YOLO_CONFIDENCE_THRESHOLD
+                    detector.iou_threshold = YOLO_NMS_IOU_THRESHOLD
+                    detector.initialize()
 
-                        # The retry helper must receive the full path inside the cache dir.
-                        expected_path = str(tmp_path / "yolov8n.pt")
-                        mock_retry.assert_called_once_with(mock_yolo_cls, expected_path)
+                    # The retry helper must receive the full path inside the cache dir.
+                    expected_path = str(tmp_path / "yolov8n.pt")
+                    mock_retry.assert_called_once()
+                    assert mock_retry.call_args.args == (mock_yolo_cls, expected_path)
         finally:
             importlib.reload(yolo_mod)
 

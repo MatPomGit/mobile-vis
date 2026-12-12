@@ -151,7 +151,8 @@ def _to_grayscale_uint8(
     """Convert an image to grayscale uint8 for AprilTag detection."""
     image_array = np.asarray(image)
     if image_array.dtype == np.float32:
-        scaled_image = np.round(np.clip(image_array, 0.0, 1.0) * 255.0)
+        float_image = image_array.astype(np.float32, copy=False)
+        scaled_image = np.round(np.clip(float_image, 0.0, 1.0) * 255.0)
         image_uint8 = np.asarray(scaled_image, dtype=np.uint8)
     else:
         image_uint8 = np.asarray(image_array, dtype=np.uint8)

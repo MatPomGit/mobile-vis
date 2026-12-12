@@ -63,8 +63,8 @@ def main() -> int:
         else:
             from image_analysis.classification import create_classifier_backend
 
-            backend = create_classifier_backend(args.backend)
-            print(f"Classification backend ready: {backend.__class__.__name__}")
+            classifier = create_classifier_backend(args.backend)
+            print(f"Classification backend ready: {classifier.__class__.__name__}")
         return 0
 
     parser.error(f"Unsupported command: {args.command}")

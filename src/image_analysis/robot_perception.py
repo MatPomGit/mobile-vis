@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 def _require_cv2() -> ModuleType:
     try:
-        import cv2  # type: ignore
+        import cv2
     except ImportError as exc:  # pragma: no cover
         raise ImportError(
             "The 'cv2' package is required for MP4 replay and tracking measurement."

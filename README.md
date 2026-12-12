@@ -98,6 +98,17 @@ Katalog `android/` zawiera pełną aplikację na Androida umożliwiającą:
   - SLAM: osobna zakładka (punkty odometrii + markery),
   - Dynamic ROI (Active Tracking): osobna zakładka.
 
+### Eksport chmury z lekkiej odometrii
+
+CSV i PLY zapisują triangulowane XYZ w układzie pierwszej kamery z pary klatek,
+w skali umownej, niewyrażonej w metrach. Pierwsze sześć pól to nadal XYZ i RGB.
+Dwa dodatkowe pola to ocena wiarygodności punktu (0–1) i czas odometrii w
+milisekundach od epoki Unix. Eksport pełnej mapy SLAM nie zmienia się.
+
+W Pythonie można przekazać kolumnę ocen do
+`fit_plane_ransac(xyz, point_confidence=confidence)`. Bez tej kolumny
+funkcja działa tak jak dotąd.
+
 ### Dostępne filtry
 
 | Filtr | Opis |
@@ -200,6 +211,11 @@ Zalecane środowisko: **virtualenv** lub **conda**.
 ---
 
 ## Instalacja
+
+Część Python korzysta z MediaPipe 0.10.21, ponieważ śledzenie twarzy i ciała używa
+interfejsu `mediapipe.solutions`. OpenCV 4.x z modułami contrib zapewnia obsługę
+markerów bez instalowania drugiego pakietu udostępniającego moduł `cv2`.
+
 
 ```bash
 # Sklonuj repozytorium (lub użyj jako szablonu w GitHub)

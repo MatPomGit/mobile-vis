@@ -26,7 +26,7 @@ import pl.edu.mobilecv.MarkerDetection
 import pl.edu.mobilecv.vision.CameraCalibrator
 
 /**
- * Tracks sparse visual odometry signals and creates a lightweight pseudo point cloud.
+ * Tracks sparse visual odometry signals and creates a lightweight point cloud.
  */
 class VisualOdometryEngine {
 
@@ -42,12 +42,9 @@ class VisualOdometryEngine {
 
     data class PointCloudState(
         val points: List<Point>,
-        val depths: List<Double>,
         val colors: List<org.opencv.core.Scalar>,
-        val confidences: List<Double>,
-        val timestampsMs: List<Long>,
         val edges: List<Pair<Point, Point>>,
-        val meanParallax: Double
+        val exportPoints: List<TriangulatedPoint>,
     )
 
     private data class TrackingQuality(
@@ -596,10 +593,8 @@ class VisualOdometryEngine {
             )
 
         val cloudPoints = mutableListOf<Point>()
-        val cloudDepths = mutableListOf<Double>()
         val cloudColors = mutableListOf<org.opencv.core.Scalar>()
-        val cloudConfidences = mutableListOf<Double>()
-        val cloudTimestamps = mutableListOf<Long>()
+        val exportPoints = mutableListOf<TriangulatedPoint>()
         val prevArr = prev.toArray()
         val nextArr = next.toArray()
         val triPoints = Mat()
@@ -640,7 +635,6 @@ class VisualOdometryEngine {
         }
         val clipRange = robustDepthClipRange(depthsCam1.map { abs(it) })
         val frameTimestampMs = System.currentTimeMillis()
-        var parallaxSum = 0.0
 
         for (i in nextArr.indices) {
             val prevPt = prevArr[i]
@@ -648,7 +642,6 @@ class VisualOdometryEngine {
             val dx = nextPt.x - prevPt.x
             val dy = nextPt.y - prevPt.y
             val dist = sqrt(dx * dx + dy * dy)
-            parallaxSum += dist
 
             val point3d = triangulated.getOrNull(i) ?: continue
             val depth1 = depthsCam1.getOrNull(i) ?: continue
@@ -669,8 +662,7 @@ class VisualOdometryEngine {
 
             val zScale = if (dist < minParallax) 0.0 else (dist - minParallax) / 10.0
             cloudPoints.add(Point(nextPt.x, nextPt.y - zScale * PERSPECTIVE_FACTOR))
-            cloudDepths.add(depth1)
-            
+
             // Sample color from RGBA src
             val ix = nextPt.x.toInt().coerceIn(0, srcRgba.cols() - 1)
             val iy = nextPt.y.toInt().coerceIn(0, srcRgba.rows() - 1)
@@ -684,11 +676,20 @@ class VisualOdometryEngine {
             val spread = max((clipRange.second - clipRange.first) * 0.5, DEPTH_STABILITY_EPS)
             val clipScore = 1.0 - (abs(depthMagnitude - centerDepth) / spread).coerceIn(0.0, 1.0)
             val confidence = (0.5 * reprojScore + 0.3 * depthScore + 0.2 * clipScore).coerceIn(0.0, 1.0)
-            cloudConfidences.add(confidence)
-            cloudTimestamps.add(frameTimestampMs)
+            if (point3d.x.isFinite() && point3d.y.isFinite() &&
+                depth1.isFinite() && depth1 > DEPTH_STABILITY_EPS &&
+                depth2.isFinite() && depth2 > DEPTH_STABILITY_EPS && confidence.isFinite()
+            ) {
+                exportPoints.add(
+                    TriangulatedPoint(
+                        point3d.x, point3d.y, point3d.z,
+                        rgba[0].toInt(), rgba[1].toInt(), rgba[2].toInt(),
+                        confidence, frameTimestampMs,
+                    ),
+                )
+            }
         }
 
-        val meanParallax = if (nextArr.isEmpty()) 0.0 else parallaxSum / nextArr.size
         val meshEdges = mutableListOf<Pair<Point, Point>>()
 
         if (isMeshEnabled && cloudPoints.size >= 3) {
@@ -742,12 +743,9 @@ class VisualOdometryEngine {
 
         return state to PointCloudState(
             cloudPoints,
-            cloudDepths,
             cloudColors,
-            cloudConfidences,
-            cloudTimestamps,
             meshEdges,
-            meanParallax,
+            exportPoints,
         )
     }
 

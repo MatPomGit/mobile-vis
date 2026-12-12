@@ -2,6 +2,6 @@
 # Zainstaluj środowisko deweloperskie: pip install -e ".[dev]"
 
 numpy>=1.26
-opencv-python-headless>=4.9
+opencv-contrib-python>=4.9,<4.12
 Pillow>=10.3
-mediapipe>=0.10
+mediapipe==0.10.21

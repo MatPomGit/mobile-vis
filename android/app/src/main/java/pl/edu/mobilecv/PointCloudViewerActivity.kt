@@ -108,7 +108,11 @@ class PointCloudViewerActivity : AppCompatActivity() {
                         lineIdx++
                         if (line.startsWith("element vertex")) {
                             vertexCount = line.split(" ").lastOrNull()?.toIntOrNull() ?: 0
-                        } else if (line.startsWith("property float") || line.startsWith("property uchar")) {
+                        } else if (
+                            line.startsWith("property float ") ||
+                            line.startsWith("property uchar ") ||
+                            line.startsWith("property double ")
+                        ) {
                             val propName = line.split(" ").lastOrNull()
                             when (propName) {
                                 "x" -> propertyXIdx = currentPropertyIdx

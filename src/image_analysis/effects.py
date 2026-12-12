@@ -16,6 +16,7 @@ and return an array of the same shape and dtype unless noted otherwise.
 from __future__ import annotations
 
 import logging
+from typing import cast
 
 import cv2
 import numpy as np
@@ -43,7 +44,9 @@ def apply_invert(image: NDArray[np.uint8]) -> NDArray[np.uint8]:
         ValueError: If *image* has an unexpected shape or dtype.
     """
     validate_image(image)
-    result: NDArray[np.uint8] = cv2.bitwise_not(image)
+    result = cast(
+        NDArray[np.uint8], cv2.bitwise_not(image),
+    )
     logger.debug("apply_invert: shape=%s", image.shape)
     return result
 
@@ -108,7 +111,9 @@ def apply_emboss(image: NDArray[np.uint8]) -> NDArray[np.uint8]:
     )
     embossed = cv2.filter2D(gray, -1, kernel).astype(np.int16) + 128
     embossed_u8 = np.clip(embossed, 0, 255).astype(np.uint8)
-    result: NDArray[np.uint8] = cv2.cvtColor(embossed_u8, cv2.COLOR_GRAY2BGR)
+    result = cast(
+        NDArray[np.uint8], cv2.cvtColor(embossed_u8, cv2.COLOR_GRAY2BGR),
+    )
     logger.debug("apply_emboss: shape=%s", image.shape)
     return result
 
@@ -144,7 +149,9 @@ def apply_pixelate(
     small_w = max(1, w // block_size)
     small_h = max(1, h // block_size)
     small = cv2.resize(image, (small_w, small_h), interpolation=cv2.INTER_AREA)
-    result: NDArray[np.uint8] = cv2.resize(small, (w, h), interpolation=cv2.INTER_NEAREST)
+    result = cast(
+        NDArray[np.uint8], cv2.resize(small, (w, h), interpolation=cv2.INTER_NEAREST),
+    )
     logger.debug("apply_pixelate: shape=%s block_size=%d", image.shape, block_size)
     return result
 
@@ -190,7 +197,9 @@ def apply_cartoon(image: NDArray[np.uint8]) -> NDArray[np.uint8]:
 
     # Stage 3: apply mask - zero-out smoothed pixels where edges are detected
     edge_mask_3ch = cv2.cvtColor(edge_mask_dilated, cv2.COLOR_GRAY2BGR)
-    result: NDArray[np.uint8] = cv2.bitwise_and(smoothed, edge_mask_3ch)
+    result = cast(
+        NDArray[np.uint8], cv2.bitwise_and(smoothed, edge_mask_3ch),
+    )
 
     logger.debug("apply_cartoon: shape=%s", image.shape)
     return result

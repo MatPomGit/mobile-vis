@@ -966,3 +966,51 @@ class TestSelectLinesForVp:
         # draw_planes should not raise and should annotate the image.
         result = draw_planes(img, [plane])
         assert result.shape == img.shape
+
+
+def test_weighted_ransac_prefers_confident_plane() -> None:
+    grid = np.array([(x, y) for x in range(5) for y in range(5)], dtype=np.float64)
+    confident = np.column_stack((grid[:9], np.ones(9)))
+    distractor = np.column_stack((grid, np.full(len(grid), 5.0)))
+    points = np.vstack((confident, distractor))
+    weights = np.r_[np.ones(len(confident)), np.full(len(distractor), 0.02)]
+
+    _, unweighted = fit_plane_ransac(points, threshold=0.01)
+    normal, weighted = fit_plane_ransac(points, threshold=0.01, point_confidence=weights)
+
+    assert not unweighted[: len(confident)].any()
+    assert weighted[: len(confident)].all()
+    assert not weighted[len(confident) :].any()
+    np.testing.assert_allclose(np.abs(normal), [0, 0, 1], atol=1e-12)
+
+
+def test_weighted_ransac_uses_three_positive_weights_and_ignores_zero_in_refinement() -> None:
+    points = np.array([[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1.05]], dtype=np.float64)
+    normal, mask = fit_plane_ransac(
+        points, threshold=0.1, point_confidence=np.array([1.0, 1.0, 1.0, 0.0]),
+    )
+
+    assert mask.all()
+    np.testing.assert_allclose(np.abs(normal), [0, 0, 1], atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "weights",
+    [
+        [1.0, 1.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0, -1.0],
+        [1.0, 1.0, 1.0, np.nan],
+        [1.0, 1.0, 1.0, np.inf],
+    ],
+)
+def test_weighted_ransac_rejects_invalid_weights(weights: list[float]) -> None:
+    points = np.array([[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], dtype=np.float64)
+    with pytest.raises(ValueError, match="point_confidence"):
+        fit_plane_ransac(points, point_confidence=np.array(weights))
+
+
+def test_ransac_rejects_nonfinite_coordinates() -> None:
+    points = np.array([[0, 0, 1], [1, 0, np.nan], [0, 1, 1]], dtype=np.float64)
+    with pytest.raises(ValueError, match="finite coordinates"):
+        fit_plane_ransac(points)

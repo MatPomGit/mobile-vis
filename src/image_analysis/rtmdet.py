@@ -286,7 +286,7 @@ def detect_rtmdet(
     # Attempt to retrieve COCO class names from the inferencer
     class_names: list[str] = []
     with suppress(AttributeError):
-        class_names = inferencer.model.dataset_meta.get("classes", [])  # type: ignore[union-attr]
+        class_names = inferencer.model.dataset_meta.get("classes", [])
 
     detections: list[RtmDetDetection] = []
     for score, label_id, bbox in zip(scores, labels, bboxes, strict=False):

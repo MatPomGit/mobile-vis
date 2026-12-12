@@ -16,7 +16,9 @@ from image_analysis.preprocessing import normalize_image, resize_image
 def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--iterations", type=int, default=120, help="Number of measured iterations.")
+    parser.add_argument(
+        "--iterations", type=int, default=120, help="Number of measured iterations.",
+    )
     parser.add_argument("--warmup", type=int, default=20, help="Number of warm-up iterations.")
     parser.add_argument(
         "--width",

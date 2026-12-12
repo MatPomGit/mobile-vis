@@ -13,7 +13,6 @@ from typing import Any
 
 import torch
 
-
 LOGGER = logging.getLogger("export_mobile_models")
 
 
@@ -39,8 +38,12 @@ def parse_args() -> ExportConfig:
         description="Export Torch model to TorchScript/ONNX and optional TFLite.",
     )
     parser.add_argument("--model-name", required=True, help="Base model name without extension.")
-    parser.add_argument("--weights", required=True, type=Path, help="Path to PyTorch weights file.")
-    parser.add_argument("--output-dir", default=Path("models"), type=Path, help="Artifact directory.")
+    parser.add_argument(
+        "--weights", required=True, type=Path, help="Path to PyTorch weights file.",
+    )
+    parser.add_argument(
+        "--output-dir", default=Path("models"), type=Path, help="Artifact directory.",
+    )
     parser.add_argument(
         "--input-shape",
         default="1,3,640,640",
@@ -200,7 +203,9 @@ def main() -> None:
     tflite_path = export_tflite(config)
     if tflite_path is not None:
         manifest_entries.append(
-            build_manifest_entry(config=config, artifact_path=tflite_path, artifact_format="tflite"),
+            build_manifest_entry(
+                config=config, artifact_path=tflite_path, artifact_format="tflite",
+            ),
         )
         LOGGER.info("Exported TFLite: %s", tflite_path)
 

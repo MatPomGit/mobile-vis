@@ -9,13 +9,12 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from typing import ParamSpec, TypeVar
+from typing import TypeVar
 
 import numpy as np
 
 from .utils import validate_bgr_image
 
-P = ParamSpec("P")
 T = TypeVar("T")
 
 
@@ -34,14 +33,14 @@ def validate_bgr_uint8_image(image: object) -> None:
 
 
 def load_with_retry(
-    factory: Callable[P, T],
-    *factory_args: P.args,
+    factory: Callable[..., T],
+    *factory_args: object,
     max_retries: int,
     retry_delay: float,
     logger: logging.Logger,
     retry_message: str,
     failure_message: str,
-    **factory_kwargs: P.kwargs,
+    **factory_kwargs: object,
 ) -> T:
     """Call *factory* with retry and exponential backoff.
 

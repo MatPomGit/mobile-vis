@@ -2,5 +2,5 @@
 plugins {
     alias(libs.plugins.android.application) apply false
 }
-val app_version_name by extra("1.27.41")
-val app_version_code by extra(68)
+val app_version_name by extra("1.27.42")
+val app_version_code by extra(69)

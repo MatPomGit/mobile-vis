@@ -16,9 +16,11 @@ tfliteSupport = "0.5.0"
 datastore = "1.2.1"
 work = "2.11.2"
 junit = "4.13.2"
+jsonJvm = "20250517"
 
 
 [libraries]
+json-jvm = { group = "org.json", name = "json", version.ref = "jsonJvm" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }

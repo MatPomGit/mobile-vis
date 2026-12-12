@@ -20,14 +20,6 @@ import org.opencv.features2d.BFMatcher
  */
 class FullOdometryEngine {
     /**
-     * Akcje fallbacku aktywowane przy pogorszeniu jakości VO.
-     */
-    enum class RecoveryAction {
-        NONE,
-        REDETECT_AND_DEGRADE,
-        LOCAL_TRACKER_RESTART,
-    }
-    /**
      * Profil pracy odometrii pełnej.
      *
      * - [PURE_VO] używa wyłącznie śledzenia punktów VO i nie koryguje pozy markerami.
@@ -91,8 +83,12 @@ class FullOdometryEngine {
         private const val MIN_TRANSLATION_NORM = 0.01
         private const val AUTO_SAVE_THRESHOLD = 100
         private const val MIN_INLIER_RATIO = 0.20
-        private const val LOW_TRACK_RECOVERY_THRESHOLD = 2
-        private const val LOW_INLIER_RECOVERY_THRESHOLD = 3
+
+        internal fun newRecoveryPolicy() = TrackingRecoveryPolicy(
+            minPoints = MIN_TRACK_COUNT,
+            minInlierRatio = MIN_INLIER_RATIO,
+            resetInlierStreakAfterRestart = false,
+        )
 
         private fun vectorNorm(m: Mat): Double {
             if (m.empty()) return 0.0
@@ -173,8 +169,7 @@ class FullOdometryEngine {
     /** Callback for loop closure events. */
     var onLoopClosed: ((String) -> Unit)? = null
     private var lastAutoSaveCount = 0
-    private var lowTrackStreak = 0
-    private var lowInlierStreak = 0
+    private val recoveryPolicy = newRecoveryPolicy()
 
     // Tracking indices between frames
     private var prevPointIds = IntArray(0)
@@ -256,15 +251,8 @@ class FullOdometryEngine {
     /**
      * Determinuje tryb recover na podstawie liczby punktów i inlier ratio.
      */
-    internal fun decideRecoveryAction(tracksCount: Int, inlierRatio: Double): RecoveryAction {
-        if (tracksCount < MIN_TRACK_COUNT) lowTrackStreak += 1 else lowTrackStreak = 0
-        if (inlierRatio < MIN_INLIER_RATIO) lowInlierStreak += 1 else lowInlierStreak = 0
-        return when {
-            lowTrackStreak >= LOW_TRACK_RECOVERY_THRESHOLD -> RecoveryAction.REDETECT_AND_DEGRADE
-            lowInlierStreak >= LOW_INLIER_RECOVERY_THRESHOLD -> RecoveryAction.LOCAL_TRACKER_RESTART
-            else -> RecoveryAction.NONE
-        }
-    }
+    private fun decideRecoveryAction(tracksCount: Int, inlierRatio: Double): TrackingRecoveryAction =
+        recoveryPolicy.decide(tracksCount, inlierRatio)
 
     private fun integrateMarkers(markers: List<MarkerDetection>) {
         synchronized(this) {
@@ -424,7 +412,7 @@ class FullOdometryEngine {
             gray.copyTo(prevGray)
             detectNewFeatures(gray)
             nextPts.release()
-            if (action == RecoveryAction.REDETECT_AND_DEGRADE) {
+            if (action == TrackingRecoveryAction.REDETECT_AND_DEGRADE) {
                 // Fallback adaptacyjny: re-detekcja + degradacja trybu bez pełnego resetu.
                 localTrackerRestart(gray, "low tracked points")
             } else {
@@ -434,7 +422,7 @@ class FullOdometryEngine {
             }
             return
         }
-        lowTrackStreak = 0
+        recoveryPolicy.resetPointStreak()
 
         val goodPrev = MatOfPoint2f(*goodPrevList.toTypedArray())
         val goodNext = MatOfPoint2f(*goodNextList.toTypedArray())
@@ -519,7 +507,7 @@ class FullOdometryEngine {
                     PoseFrame(currentPos, yaw, tNorm, inlierNext.size.toDouble() / goodNextList.size)
                 )
                 val inlierRatio = inlierNext.size.toDouble() / goodNextList.size.coerceAtLeast(1)
-                if (decideRecoveryAction(goodNextList.size, inlierRatio) == RecoveryAction.LOCAL_TRACKER_RESTART) {
+                if (decideRecoveryAction(goodNextList.size, inlierRatio) == TrackingRecoveryAction.LOCAL_TRACKER_RESTART) {
                     localTrackerRestart(gray, "low inlier ratio")
                 }
                 

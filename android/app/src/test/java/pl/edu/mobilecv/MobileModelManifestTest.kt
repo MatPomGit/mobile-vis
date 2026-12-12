@@ -71,10 +71,13 @@ class MobileModelManifestTest {
             version = "1.0.0",
             sha256 = "dummy",
         )
-        assertTrue(MobileModelManifest.isEntryCompatible(validEntry, file))
+        val warnings = mutableListOf<String>()
+        assertTrue(MobileModelManifest.isEntryCompatible(validEntry, file) { warnings.add(it) })
+        assertTrue(warnings.isEmpty())
 
         val invalidEntry = validEntry.copy(format = "onnx")
-        assertFalse(MobileModelManifest.isEntryCompatible(invalidEntry, file))
+        assertFalse(MobileModelManifest.isEntryCompatible(invalidEntry, file) { warnings.add(it) })
+        assertTrue(warnings.single().startsWith("Manifest format mismatch"))
         file.delete()
     }
 }

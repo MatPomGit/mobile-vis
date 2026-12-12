@@ -13,13 +13,13 @@ class OdometryRecoveryPolicyTest {
      */
     @Test
     fun `visual odometry should degrade after repeated low feature frames`() {
-        val engine = VisualOdometryEngine()
+        val policy = VisualOdometryEngine.newRecoveryPolicy()
 
-        val first = engine.decideRecoveryAction(pointsCount = 0, inlierRatio = 0.0)
-        val second = engine.decideRecoveryAction(pointsCount = 0, inlierRatio = 0.0)
+        val first = policy.decide(pointsCount = 0, inlierRatio = 0.0)
+        val second = policy.decide(pointsCount = 0, inlierRatio = 0.0)
 
-        assertEquals(VisualOdometryEngine.RecoveryAction.NONE, first)
-        assertEquals(VisualOdometryEngine.RecoveryAction.REDETECT_AND_DEGRADE, second)
+        assertEquals(TrackingRecoveryAction.NONE, first)
+        assertEquals(TrackingRecoveryAction.REDETECT_AND_DEGRADE, second)
     }
 
     /**
@@ -27,17 +27,17 @@ class OdometryRecoveryPolicyTest {
      */
     @Test
     fun `full odometry should request local tracker restart after inlier drop`() {
-        val engine = FullOdometryEngine()
+        val policy = FullOdometryEngine.newRecoveryPolicy()
 
-        val stable = engine.decideRecoveryAction(tracksCount = 60, inlierRatio = 0.7)
-        val low1 = engine.decideRecoveryAction(tracksCount = 60, inlierRatio = 0.05)
-        val low2 = engine.decideRecoveryAction(tracksCount = 60, inlierRatio = 0.06)
-        val low3 = engine.decideRecoveryAction(tracksCount = 60, inlierRatio = 0.08)
+        val stable = policy.decide(pointsCount = 60, inlierRatio = 0.7)
+        val low1 = policy.decide(pointsCount = 60, inlierRatio = 0.05)
+        val low2 = policy.decide(pointsCount = 60, inlierRatio = 0.06)
+        val low3 = policy.decide(pointsCount = 60, inlierRatio = 0.08)
 
-        assertEquals(FullOdometryEngine.RecoveryAction.NONE, stable)
-        assertEquals(FullOdometryEngine.RecoveryAction.NONE, low1)
-        assertEquals(FullOdometryEngine.RecoveryAction.NONE, low2)
-        assertEquals(FullOdometryEngine.RecoveryAction.LOCAL_TRACKER_RESTART, low3)
+        assertEquals(TrackingRecoveryAction.NONE, stable)
+        assertEquals(TrackingRecoveryAction.NONE, low1)
+        assertEquals(TrackingRecoveryAction.NONE, low2)
+        assertEquals(TrackingRecoveryAction.LOCAL_TRACKER_RESTART, low3)
     }
 
     /**
@@ -45,12 +45,25 @@ class OdometryRecoveryPolicyTest {
      */
     @Test
     fun `recovery policy should stay deterministic during long failure streak`() {
-        val engine = VisualOdometryEngine()
+        val policy = VisualOdometryEngine.newRecoveryPolicy()
         repeat(20) {
-            engine.decideRecoveryAction(pointsCount = 0, inlierRatio = 0.0)
+            policy.decide(pointsCount = 0, inlierRatio = 0.0)
         }
 
-        val recovery = engine.decideRecoveryAction(pointsCount = 120, inlierRatio = 0.5)
-        assertEquals(VisualOdometryEngine.RecoveryAction.NONE, recovery)
+        val recovery = policy.decide(pointsCount = 120, inlierRatio = 0.5)
+        assertEquals(TrackingRecoveryAction.NONE, recovery)
+    }
+
+    @Test
+    fun `only lightweight odometry resets the inlier streak after a restart`() {
+        val lightweight = VisualOdometryEngine.newRecoveryPolicy()
+        val full = FullOdometryEngine.newRecoveryPolicy()
+        repeat(3) {
+            lightweight.decide(60, 0.05)
+            full.decide(60, 0.05)
+        }
+
+        assertEquals(TrackingRecoveryAction.NONE, lightweight.decide(60, 0.05))
+        assertEquals(TrackingRecoveryAction.LOCAL_TRACKER_RESTART, full.decide(60, 0.05))
     }
 }

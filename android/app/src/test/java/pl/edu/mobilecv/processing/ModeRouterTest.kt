@@ -29,9 +29,9 @@ class ModeRouterTest {
 
     @Test
     fun `returns null for unsupported filter`() {
-        val strategy = router.strategyForFilter(OpenCvFilter.ORIGINAL)
+        val emptyRouter = ModeRouter(strategies = emptyList())
 
-        assertNull(strategy)
+        assertNull(emptyRouter.strategyForFilter(OpenCvFilter.ORIGINAL))
     }
 
     @Test

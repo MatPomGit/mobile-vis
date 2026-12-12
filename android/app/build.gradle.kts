@@ -103,4 +103,5 @@ dependencies {
     implementation(libs.tflite.gpuapi)
     implementation(libs.tflite.support)
     testImplementation(libs.junit)
+    testImplementation(libs.json.jvm)
 }

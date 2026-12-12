@@ -212,6 +212,11 @@ Zalecane środowisko: **virtualenv** lub **conda**.
 
 ## Instalacja
 
+Część Python korzysta z MediaPipe 0.10.21, ponieważ śledzenie twarzy i ciała używa
+interfejsu `mediapipe.solutions`. OpenCV 4.x z modułami contrib zapewnia obsługę
+markerów bez instalowania drugiego pakietu udostępniającego moduł `cv2`.
+
+
 ```bash
 # Sklonuj repozytorium (lub użyj jako szablonu w GitHub)
 git clone https://github.com/<uzytkownik>/<projekt>.git

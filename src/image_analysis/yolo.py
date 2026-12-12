@@ -174,7 +174,7 @@ def detect_yolo(
         if boxes is None:
             continue
 
-        names: dict[int, str] = result.names  # type: ignore[assignment]
+        names: dict[int, str] = result.names
         xyxy_values = boxes.xyxy.cpu().numpy()
         conf_values = boxes.conf.cpu().numpy()
         class_values = boxes.cls.cpu().numpy()

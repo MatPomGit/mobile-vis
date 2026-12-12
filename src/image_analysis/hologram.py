@@ -356,7 +356,7 @@ def render_hologram_3d(
     rot = rot_x @ rot_y
 
     # Scale and rotate cube vertices.
-    vertices_3d = (_CUBE_VERTICES @ rot.T) * size
+    vertices_3d = np.asarray((_CUBE_VERTICES @ rot.T) * size, dtype=np.float64)
 
     # Perspective projection parameters.
     focal = float(w) * 1.5

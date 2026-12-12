@@ -601,7 +601,9 @@ def draw_planes(
             overlay = output.copy()
             pmask = plane.mask
             if pmask.shape[:2] != (h, w):
-                pmask = cv2.resize(pmask, (w, h), interpolation=cv2.INTER_NEAREST)
+                pmask = np.asarray(
+                    cv2.resize(pmask, (w, h), interpolation=cv2.INTER_NEAREST), dtype=np.uint8,
+                )
             mask_bool = pmask > 0
             overlay[mask_bool] = color
             cv2.addWeighted(overlay, alpha, output, 1.0 - alpha, 0.0, output)
@@ -726,9 +728,10 @@ def _to_grayscale_uint8(
     """Convert any supported image format to a grayscale uint8 array."""
     arr = np.asarray(image)
     if arr.dtype == np.float32:
+        float_image = arr.astype(np.float32, copy=False)
         arr_uint8 = cast(
             NDArray[np.uint8],
-            np.asarray(np.round(np.clip(arr, 0.0, 1.0) * 255.0), dtype=np.uint8),
+            np.asarray(np.round(np.clip(float_image, 0.0, 1.0) * 255.0), dtype=np.uint8),
         )
     else:
         arr_uint8 = cast(NDArray[np.uint8], np.asarray(arr, dtype=np.uint8))
@@ -755,7 +758,7 @@ def _detect_lines(gray: NDArray[np.uint8]) -> NDArray[np.int32] | None:
     """
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
     edges = cv2.Canny(blurred, 50, 150)
-    lines: NDArray[np.int32] | None = cv2.HoughLinesP(
+    lines = cv2.HoughLinesP(
         edges,
         rho=1,
         theta=float(np.pi) / 180.0,
@@ -763,7 +766,7 @@ def _detect_lines(gray: NDArray[np.uint8]) -> NDArray[np.int32] | None:
         minLineLength=MIN_LINE_LENGTH,
         maxLineGap=MAX_LINE_GAP,
     )
-    return lines
+    return cast(NDArray[np.int32] | None, lines)
 
 
 def _line_angle_deg(x1: int, y1: int, x2: int, y2: int) -> float:
@@ -914,7 +917,9 @@ def _resolve_mask_overlaps(
 
         pmask = plane.mask
         if pmask.shape[:2] != (h, w):
-            pmask = cv2.resize(pmask, (w, h), interpolation=cv2.INTER_NEAREST)
+            pmask = np.asarray(
+                cv2.resize(pmask, (w, h), interpolation=cv2.INTER_NEAREST), dtype=np.uint8,
+            )
 
         # Remove pixels already owned by a more confident plane without
         # copying the full mask array: np.where avoids an extra allocation.
@@ -1152,7 +1157,7 @@ def _build_line_mask(
     mask = np.zeros((height, width), dtype=np.uint8)
     thickness = max(1, 2 * dilation_radius + 1)
     for x1, y1, x2, y2 in lines:
-        cv2.line(mask, (x1, y1), (x2, y2), 255, thickness)
+        cv2.line(mask, (x1, y1), (x2, y2), (255,), thickness)
     return mask
 
 

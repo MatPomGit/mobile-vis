@@ -260,7 +260,7 @@ def _to_grayscale_uint8(
     """Convert an image to a grayscale uint8 array for CCTag detection."""
     image_array = np.asarray(image)
     if image_array.dtype == np.float32:
-        scaled = np.round(np.clip(image_array, 0.0, 1.0) * 255.0)
+        scaled = np.round(np.clip(image_array.astype(np.float32, copy=False), 0.0, 1.0) * 255.0)
         image_uint8 = cast(NDArray[np.uint8], np.asarray(scaled, dtype=np.uint8))
     else:
         image_uint8 = cast(NDArray[np.uint8], np.asarray(image_array, dtype=np.uint8))

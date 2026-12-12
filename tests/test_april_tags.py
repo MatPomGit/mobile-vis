@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from image_analysis.april_tags import (
+    APRILTAG_FAMILY_TO_DICTIONARY,
     DEFAULT_APRILTAG_FAMILY,
     AprilTagDetection,
     detect_april_tags,
@@ -17,7 +18,8 @@ from image_analysis.april_tags import (
 @pytest.fixture
 def april_tag_canvas() -> np.ndarray:
     """Return a synthetic BGR image containing two AprilTags."""
-    dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_APRILTAG_36h11)
+    family_id = APRILTAG_FAMILY_TO_DICTIONARY[DEFAULT_APRILTAG_FAMILY]
+    dictionary = cv2.aruco.getPredefinedDictionary(family_id)
     canvas = np.full((420, 420), 255, dtype=np.uint8)
     tag_zero = cv2.aruco.generateImageMarker(dictionary, 0, 120)
     tag_one = cv2.aruco.generateImageMarker(dictionary, 1, 120)
@@ -88,5 +90,5 @@ class TestDrawAprilTags:
             center=(5.0, 5.0),
             bbox=(0, 0, 10, 10),
         )
-        with pytest.raises(ValueError, match='image must be a BGR uint8 array'):
+        with pytest.raises(ValueError, match='Expected BGR image shape'):
             draw_april_tags(np.zeros((32, 32), dtype=np.uint8), [detection])

@@ -74,7 +74,7 @@ def sample_detection() -> CCTagDetection:
 
 @pytest.fixture
 def pinhole_camera_matrix() -> np.ndarray:
-    """Return a simple pinhole camera matrix for a 640×480 sensor."""
+    """Return a simple pinhole camera matrix for a 640x480 sensor."""
     fx = fy = 600.0
     cx, cy = 320.0, 240.0
     return np.array([[fx, 0.0, cx], [0.0, fy, cy], [0.0, 0.0, 1.0]], dtype=np.float64)
@@ -343,7 +343,7 @@ class TestDrawCCTags:
 
 
 # ---------------------------------------------------------------------------
-# detect_cc_tags – confidence field
+# detect_cc_tags - confidence field
 # ---------------------------------------------------------------------------
 
 
@@ -362,7 +362,7 @@ class TestDetectCCTagsConfidence:
 
 
 # ---------------------------------------------------------------------------
-# detect_cc_tags – use_adaptive parameter
+# detect_cc_tags - use_adaptive parameter
 # ---------------------------------------------------------------------------
 
 

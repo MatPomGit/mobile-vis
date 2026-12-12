@@ -455,6 +455,7 @@ def fit_plane_ransac(
     points: NDArray[np.float64],
     threshold: float = RANSAC_THRESHOLD,
     max_iter: int = RANSAC_MAX_ITER,
+    point_confidence: NDArray[np.float64] | None = None,
 ) -> tuple[NDArray[np.float64], NDArray[np.bool_]]:
     """Fit a plane to a 3-D point cloud using RANSAC.
 
@@ -468,6 +469,9 @@ def fit_plane_ransac(
             *points*) for a point to be counted as an inlier.  Must be
             positive.
         max_iter: Maximum number of RANSAC iterations.  Must be positive.
+        point_confidence: Optional finite per-point weights of shape (N,).
+            Weights are clipped to [0, 1] and used for sampling, consensus
+            and refinement. At least three clipped weights must be positive.
 
     Returns:
         ``(normal, inliers_mask)`` where *normal* is a unit vector of
@@ -477,9 +481,9 @@ def fit_plane_ransac(
     Raises:
         TypeError: If *points* is not a ``np.ndarray``.
         ValueError: If *points* does not have shape ``(N, 3)`` with
-            ``N >= 3``.
+            ``N >= 3`` or contains non-finite coordinates.
         ValueError: If *threshold* is not positive.
-        ValueError: If *max_iter* is not positive.
+        ValueError: If *max_iter* is not positive or confidences are invalid.
     """
     if not isinstance(points, np.ndarray):
         raise TypeError(f"Expected np.ndarray for points, got {type(points).__name__}")
@@ -488,20 +492,35 @@ def fit_plane_ransac(
         raise ValueError(f"points must have shape (N, 3), got {pts.shape}")
     if pts.shape[0] < 3:
         raise ValueError(f"At least 3 points required, got {pts.shape[0]}")
+    if not np.isfinite(pts).all():
+        raise ValueError("points must have finite coordinates")
     if threshold <= 0.0:
         raise ValueError(f"threshold must be positive, got {threshold}")
     if max_iter <= 0:
         raise ValueError(f"max_iter must be positive, got {max_iter}")
 
     n_pts = pts.shape[0]
+    weights = None
+    probabilities = None
+    if point_confidence is not None:
+        weights = np.asarray(point_confidence, dtype=np.float64)
+        if weights.shape != (n_pts,) or not np.isfinite(weights).all():
+            raise ValueError(f"point_confidence must have {n_pts} finite weights")
+        weights = np.clip(weights, 0.0, 1.0)
+        if np.count_nonzero(weights) < 3:
+            raise ValueError("point_confidence must have at least three positive weights")
+        probabilities = weights / weights.sum()
+        if np.count_nonzero(probabilities) < 3:
+            raise ValueError("point_confidence must have at least three usable weights")
+
     rng = np.random.default_rng(seed=0)
 
     best_normal: NDArray[np.float64] = np.array([0.0, 0.0, 1.0])
     best_inliers: NDArray[np.bool_] = np.zeros(n_pts, dtype=bool)
-    best_count = 0
+    best_score = 0.0
 
     for _ in range(max_iter):
-        sample_idx = rng.choice(n_pts, size=3, replace=False)
+        sample_idx = rng.choice(n_pts, size=3, replace=False, p=probabilities)
         sample = pts[sample_idx]
 
         v1 = sample[1] - sample[0]
@@ -514,21 +533,27 @@ def fit_plane_ransac(
 
         distances = np.abs(pts @ normal - float(np.dot(sample[0], normal)))
         inliers: NDArray[np.bool_] = cast(NDArray[np.bool_], distances < threshold)
-        count = int(np.sum(inliers))
+        score = float(inliers.sum() if weights is None else weights[inliers].sum())
 
-        if count > best_count:
-            best_count = count
+        if score > best_score and (weights is None or np.count_nonzero(weights[inliers]) >= 3):
+            best_score = score
             best_inliers = inliers
             best_normal = normal
 
-    # Refine with all inliers via SVD
-    if best_count >= 3:
-        inlier_pts = pts[best_inliers]
-        centroid = inlier_pts.mean(axis=0)
-        _, _, vh = np.linalg.svd(inlier_pts - centroid)
+    if np.count_nonzero(best_inliers) >= 3:
+        if weights is None:
+            inlier_pts = pts[best_inliers]
+            centered = inlier_pts - inlier_pts.mean(axis=0)
+        else:
+            trusted = best_inliers & (weights > 0.0)
+            inlier_pts = pts[trusted]
+            inlier_weights = weights[trusted]
+            centroid = np.average(inlier_pts, axis=0, weights=inlier_weights)
+            centered = (inlier_pts - centroid) * np.sqrt(inlier_weights[:, None])
+        _, _, vh = np.linalg.svd(centered, full_matrices=False)
         best_normal = cast(NDArray[np.float64], vh[-1])
 
-    logger.debug("RANSAC plane fit: %d / %d inliers", best_count, n_pts)
+    logger.debug("RANSAC plane fit: %d / %d inliers", np.count_nonzero(best_inliers), n_pts)
     return best_normal, best_inliers
 
 

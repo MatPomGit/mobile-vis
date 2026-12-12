@@ -37,6 +37,7 @@ import pl.edu.mobilecv.ProcessedVideoRecorder
 import pl.edu.mobilecv.databinding.ActivityMainBinding
 import pl.edu.mobilecv.lifecycle.ModuleLifecycleManager
 import pl.edu.mobilecv.odometry.FullOdometryEngine
+import pl.edu.mobilecv.odometry.PointCloudExport
 import pl.edu.mobilecv.odometry.VisualOdometryEngine
 import pl.edu.mobilecv.ui.ModuleStatusContracts
 import pl.edu.mobilecv.util.FpsCounter
@@ -602,7 +603,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSavePointCloudDialog() {
         val cloud = imageProcessor.lastPointCloud
-        if (cloud == null || cloud.points.isEmpty()) {
+        if (cloud == null || cloud.exportPoints.isEmpty()) {
             Toast.makeText(this, getString(R.string.point_cloud_empty), Toast.LENGTH_SHORT).show()
             return
         }
@@ -750,40 +751,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun savePointCloud(cloud: VisualOdometryEngine.PointCloudState, usePly: Boolean) {
         val timestamp = System.currentTimeMillis()
-        val content = if (usePly) {
-            buildString {
-                appendLine("ply")
-                appendLine("format ascii 1.0")
-                appendLine("element vertex ${cloud.points.size}")
-                appendLine("property float x")
-                appendLine("property float y")
-                appendLine("property float z")
-                appendLine("property uchar red")
-                appendLine("property uchar green")
-                appendLine("property uchar blue")
-                appendLine("end_header")
-                cloud.points.forEachIndexed { i, p ->
-                    val c = cloud.colors[i]
-                    appendLine("${p.x} ${p.y} ${pseudoZ(p.y, cloud.meanParallax)} ${c.`val`[0].toInt()} ${c.`val`[1].toInt()} ${c.`val`[2].toInt()}")
-                }
-            }
-        } else {
-            buildString {
-                appendLine("x,y,z,r,g,b")
-                cloud.points.forEachIndexed { i, p ->
-                    val c = cloud.colors[i]
-                    appendLine("${p.x},${p.y},${pseudoZ(p.y, cloud.meanParallax)},${c.`val`[0].toInt()},${c.`val`[1].toInt()},${c.`val`[2].toInt()}")
-                }
-            }
-        }
+        val content = PointCloudExport.encode(cloud.exportPoints, usePly)
         writeToDownloads(
             filename = "pointcloud_$timestamp.${if (usePly) "ply" else "csv"}",
             mimeType = if (usePly) "application/octet-stream" else "text/csv",
             content = content,
         )
     }
-
-    private fun pseudoZ(y: Double, meanParallax: Double): Double = (meanParallax - y) * 0.1
 
     private fun writeToDownloads(filename: String, mimeType: String, content: String, silent: Boolean = false) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
